@@ -242,6 +242,11 @@ void QGLView::paintGL()
 
 void QGLView::mousePressEvent(QMouseEvent *event)
 {
+#ifdef Q_OS_WIN
+  if (event->button() == Qt::RightButton && mouseGrabber() != this) {
+    grabMouse();
+  }
+#endif
   if (!mouse_drag_active) {
     mouse_drag_moved = false;
   }
@@ -446,8 +451,27 @@ void QGLView::mouseMoveEvent(QMouseEvent *event)
 
 void QGLView::mouseReleaseEvent(QMouseEvent *event)
 {
+#ifdef Q_OS_WIN
+  if (mouseGrabber() == this && event->buttons() != Qt::NoButton) {
+    mouse_drag_moved = true;
+    return;
+  }
+#endif
   mouse_drag_active = false;
+#ifdef Q_OS_WIN
+  if (mouseGrabber() == this && mouse_drag_moved) {
+    // Keep the grab until Qt has dispatched the Windows context menu event after release.
+    QTimer::singleShot(0, this, [this]() {
+      if (!mouse_drag_active && mouseGrabber() == this) {
+        releaseMouse();
+      }
+    });
+  } else {
+    releaseMouse();
+  }
+#else
   releaseMouse();
+#endif
 
   if (!mouse_drag_moved) {
     if (event->button() == Qt::RightButton) {
